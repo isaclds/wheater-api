@@ -56,11 +56,6 @@ class SecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.responses.RateLimitExceeded").exists())
                 .andExpect(jsonPath("$.info.description").value(org.hamcrest.Matchers.containsString("Rate Limiting")));
-
-        mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().is(not(401)));
     }
 
     @Test

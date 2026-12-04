@@ -12,6 +12,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import ifsc.edu.lll.repository.LogAcessoRepository;
 
 @Configuration
 @EnableWebSecurity
@@ -33,10 +34,12 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            JwtService jwtService,
+                                           LogAcessoRepository logAcessoRepository,
                                            RestAuthenticationEntryPoint entryPoint,
                                            RestAccessDeniedHandler deniedHandler) throws Exception {
         var rateLimitFilter = new RateLimitFilter(rateLimit, rateLimitJanelaMs, rateLimitHabilitado);
         var jwtAuthFilter = new JwtAuthenticationFilter(jwtService);
+        var logAcessoFilter = new LogAcessoFilter(logAcessoRepository);
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -50,9 +53,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/previsao/**", "/ping").permitAll()
                         .requestMatchers("/docs", "/docs/**", "/docs-json", "/docs-json/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class);
+                .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class)
+                .addFilterBefore(logAcessoFilter, RateLimitFilter.class);
         return http.build();
     }
 

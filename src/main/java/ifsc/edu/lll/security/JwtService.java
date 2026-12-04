@@ -7,6 +7,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import ifsc.edu.lll.model.Papel;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -33,11 +34,16 @@ public class JwtService {
     }
 
     public String gerar(Long clienteId, String email) {
+        return gerar(clienteId, email, Papel.USER);
+    }
+
+    public String gerar(Long clienteId, String email, Papel papel) {
         Instant agora = Instant.now();
         return Jwts.builder()
                 .issuer(emissor)
                 .subject(email)
                 .claim("cid", clienteId)
+                .claim("papel", papel.name())
                 .issuedAt(Date.from(agora))
                 .expiration(Date.from(agora.plusSeconds(expiracaoSegundos)))
                 .signWith(chave)
@@ -56,7 +62,9 @@ public class JwtService {
             if (cid == null) {
                 throw new JwtException("claim cid ausente");
             }
-            return new ClienteAutenticado(cid.longValue(), c.getSubject(), c.getExpiration().toInstant());
+            String papelClaim = c.get("papel", String.class);
+            Papel papel = papelClaim == null ? Papel.USER : Papel.valueOf(papelClaim);
+            return new ClienteAutenticado(cid.longValue(), c.getSubject(), c.getExpiration().toInstant(), papel);
         } catch (ExpiredJwtException e) {
             throw new TokenInvalidoException(true, e);
         } catch (JwtException | IllegalArgumentException e) {
