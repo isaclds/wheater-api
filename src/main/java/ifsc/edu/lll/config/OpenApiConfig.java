@@ -44,7 +44,7 @@ public class OpenApiConfig {
                                 além de cadastrar alertas automáticos com notificação em tempo real via SSE.
 
                                 ### Rate Limiting (Controle de Taxa)
-                                A API implementa limitação de taxa de requisições por IP de cliente (com suporte a `X-Forwarded-For`).
+                                A API implementa limitação de taxa de requisições por IP de cliente, com balde de fichas (Bucket4j) e limite próprio para `/previsao/**`.
                                 - Se o limite de requisições for excedido dentro da janela de tempo, a API responderá com **HTTP 429 Too Many Requests**.
                                 - A resposta segue o envelope padronizado `ApiResponse` com `status: 429` e mensagem descritiva.
                                 - Cabeçalhos informativos retornados: `Retry-After`, `X-RateLimit-Limit` e `X-RateLimit-Remaining`.
