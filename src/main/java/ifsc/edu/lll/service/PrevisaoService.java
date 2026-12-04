@@ -3,6 +3,11 @@ package ifsc.edu.lll.service;
 import ifsc.edu.lll.dto.shared.Coordenadas;
 import ifsc.edu.lll.dto.shared.DadosClimaticos;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -15,6 +20,7 @@ public class PrevisaoService {
     private final ForecastClimaService forecastClimaService;
     private final NasaClimaService nasaClimaService;
     private final LocalidadesReferencia localidadesReferencia;
+    private Executor executor = Runnable::run;
 
     public PrevisaoService(GeocodingCoordenadasService geocodingCoordenadasService,
                            ForecastClimaService forecastClimaService,
@@ -26,6 +32,11 @@ public class PrevisaoService {
         this.localidadesReferencia = localidadesReferencia;
     }
 
+    @Autowired
+    public void setExecutor(@Qualifier("previsaoExecutor") Executor executor) {
+        this.executor = executor;
+    }
+
     public DadosClimaticos buscaPrevisaoPorCidade(String pais, String cidade, LocalDate data) {
         Coordenadas coordenadas = geocodingCoordenadasService.buscaCoordenadas(cidade, pais);
         return buscarClima(coordenadas, data);
@@ -33,22 +44,12 @@ public class PrevisaoService {
 
     public List<DadosClimaticos> buscaPrevisaoPorPais(String pais, LocalDate data) {
         List<String> cidades = localidadesReferencia.cidadesDoPais(pais);
-        return cidades.stream()
-                .map(cidade -> {
-                    Coordenadas coordenadas = geocodingCoordenadasService.buscaCoordenadas(cidade, pais);
-                    return buscarClima(coordenadas, data);
-                })
-                .toList();
+        return buscarEmParalelo(cidades, pais, data);
     }
 
     public List<DadosClimaticos> buscaPrevisaoPorEstado(String pais, String estado, LocalDate data) {
         List<String> cidades = localidadesReferencia.cidadesDoEstado(pais, estado);
-        return cidades.stream()
-                .map(cidade -> {
-                    Coordenadas coordenadas = geocodingCoordenadasService.buscaCoordenadas(cidade, pais);
-                    return buscarClima(coordenadas, data);
-                })
-                .toList();
+        return buscarEmParalelo(cidades, pais, data);
     }
 
     private DadosClimaticos buscarClima(Coordenadas coordenadas, LocalDate data) {
@@ -57,6 +58,23 @@ public class PrevisaoService {
             return buscarClimaPassado(coordenadas, data);
         }
         return buscarClimaFuturo(coordenadas, data);
+    }
+
+    private List<DadosClimaticos> buscarEmParalelo(List<String> cidades, String pais, LocalDate data) {
+        List<CompletableFuture<DadosClimaticos>> futuros = cidades.stream()
+                .map(cidade -> CompletableFuture.supplyAsync(
+                        () -> buscarClima(geocodingCoordenadasService.buscaCoordenadas(cidade, pais), data),
+                        executor))
+                .toList();
+        try {
+            return futuros.stream().map(CompletableFuture::join).toList();
+        } catch (CompletionException e) {
+            futuros.forEach(f -> f.cancel(true));
+            if (e.getCause() instanceof RuntimeException causa) {
+                throw causa;
+            }
+            throw e;
+        }
     }
 
     private DadosClimaticos buscarClimaPassado(Coordenadas coordenadas, LocalDate data) {
