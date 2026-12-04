@@ -26,16 +26,6 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(EmailJaCadastradoException.class)
-    public ResponseEntity<ApiResponse<Void>> emailDuplicado(EmailJaCadastradoException ex) {
-        return json(HttpStatus.CONFLICT, "E-mail já cadastrado");
-    }
-
-    @ExceptionHandler(CredenciaisInvalidasException.class)
-    public ResponseEntity<ApiResponse<Void>> credenciais(CredenciaisInvalidasException ex) {
-        return json(HttpStatus.UNAUTHORIZED, "Credenciais inválidas");
-    }
-
     @ExceptionHandler(CanalNaoHabilitadoException.class)
     public ResponseEntity<ApiResponse<Void>> canalNegado(CanalNaoHabilitadoException ex) {
         return json(HttpStatus.FORBIDDEN, "Canal não habilitado para este cliente");
