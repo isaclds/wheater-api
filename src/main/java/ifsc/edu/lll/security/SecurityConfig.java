@@ -46,7 +46,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(deniedHandler))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/clientes", "/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/clientes", "/auth/login", "/previsao/viagem").permitAll()
                         .requestMatchers(HttpMethod.GET, "/previsao/**", "/ping").permitAll()
                         .requestMatchers("/docs", "/docs/**", "/docs-json", "/docs-json/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
