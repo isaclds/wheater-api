@@ -601,6 +601,11 @@ Configuração do H2 Console:
 
 Para gerar o jar use `./gradlew build`. O arquivo fica em `build/libs`.
 
+## Unidade 3
+
+Autenticação OAuth2 (GitHub), auditoria de acessos, controle de taxa com Bucket4j e consultas paralelas:
+veja o [RELATORIO.md](RELATORIO.md) (instalação, deploy e detalhes de cada extensão).
+
 ## Uso de IA
 
 Esta seção descreve como ferramentas de IA foram usadas no desenvolvimento do projeto.
