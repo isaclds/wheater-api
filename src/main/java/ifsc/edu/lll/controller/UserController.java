@@ -1,8 +1,11 @@
 package ifsc.edu.lll.controller;
 
 import ifsc.edu.lll.dto.response.ApiResponse;
+import ifsc.edu.lll.dto.usuario.LimitadorStatusDTO;
 import ifsc.edu.lll.dto.usuario.LoginHistoricoDTO;
+import ifsc.edu.lll.model.Cliente;
 import ifsc.edu.lll.model.Papel;
+import ifsc.edu.lll.repository.ClienteRepository;
 import ifsc.edu.lll.security.ClienteAutenticado;
 import ifsc.edu.lll.service.LogService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,8 +19,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,9 +35,11 @@ import java.util.List;
 public class UserController {
 
     private final LogService service;
+    private final ClienteRepository clienteRepository;
 
-    public UserController(LogService service) {
+    public UserController(LogService service, ClienteRepository clienteRepository) {
         this.service = service;
+        this.clienteRepository = clienteRepository;
     }
 
     @GetMapping("/{nomeusuario}/historico")
@@ -83,5 +90,64 @@ public class UserController {
 
         List<LoginHistoricoDTO> historico = service.buscarHistorico(nomeusuario);
         return ResponseEntity.ok(ApiResponse.success(historico));
+    }
+
+    @PutMapping("/{nomeusuario}/limitador")
+    @Operation(
+            summary = "Ativar limitador de taxa específico do usuário",
+            description = "Ativa o limitador individual do usuário (caso não esteja ativo). "
+                    + "Rota exclusiva para administradores."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "Limitador específico do usuário ativado",
+                    content = @Content(schema = @Schema(implementation = LimitadorStatusDTO.class))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Não autenticado"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Acesso negado (somente administradores)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Usuário não encontrado"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429", description = "Limite de requisições excedido")
+    })
+    public ResponseEntity<ApiResponse<LimitadorStatusDTO>> ativarLimitador(
+            @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
+            @PathVariable String nomeusuario) {
+        return ResponseEntity.ok(ApiResponse.success(atualizarLimitador(nomeusuario, true)));
+    }
+
+    @DeleteMapping("/{nomeusuario}/limitador")
+    @Operation(
+            summary = "Desativar limitador de taxa específico do usuário",
+            description = "Desativa o limitador individual do usuário (caso esteja ativo), "
+                    + "fazendo com que ele fique limitado apenas pelo limitador global. "
+                    + "Rota exclusiva para administradores."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "Limitador específico do usuário desativado",
+                    content = @Content(schema = @Schema(implementation = LimitadorStatusDTO.class))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Não autenticado"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Acesso negado (somente administradores)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Usuário não encontrado"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429", description = "Limite de requisições excedido")
+    })
+    public ResponseEntity<ApiResponse<LimitadorStatusDTO>> desativarLimitador(
+            @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
+            @PathVariable String nomeusuario) {
+        return ResponseEntity.ok(ApiResponse.success(atualizarLimitador(nomeusuario, false)));
+    }
+
+    /**
+     * Atualiza de forma idempotente o modo de limitação de taxa do usuário no banco.
+     * A restrição de acesso a administradores é garantida pelo SecurityConfig em /usuarios/*&#47;limitador.
+     */
+    private LimitadorStatusDTO atualizarLimitador(String nomeusuario, boolean ativo) {
+        Cliente cliente = clienteRepository.findByLoginIgnoreCase(nomeusuario)
+                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado"));
+        cliente.setLimitadorAtivo(ativo);
+        clienteRepository.save(cliente);
+        return new LimitadorStatusDTO(cliente.getLogin(), cliente.isLimitadorAtivo());
     }
 }

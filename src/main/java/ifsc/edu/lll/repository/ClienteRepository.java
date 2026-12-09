@@ -9,4 +9,6 @@ import java.util.Optional;
 @Repository
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     Optional<Cliente> findByGithubId(Long githubId);
+
+    Optional<Cliente> findByLoginIgnoreCase(String login);
 }

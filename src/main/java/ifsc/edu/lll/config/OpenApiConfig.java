@@ -45,7 +45,9 @@ public class OpenApiConfig {
                                 além de cadastrar alertas automáticos com notificação em tempo real via SSE.
 
                                 ### Rate Limiting (Controle de Taxa)
-                                A API implementa limitação de taxa de requisições por IP de cliente, com balde de fichas (Bucket4j) e limite próprio para `/previsao/**`.
+                                A API implementa limitação de taxa de requisições em dois níveis com Bucket4j:
+                                1. **Global**: protege o backend como um todo, aplicado indistintamente a todas as requisições.
+                                2. **Por usuário / IP**: limite específico por usuário autenticado (ou por IP em rotas anônimas, com perfil próprio para `/previsao/**`). Administradores podem desativar o limitador individual de um usuário via `DELETE /usuarios/{nomeusuario}/limitador`, deixando-o sujeito apenas ao limite global.
                                 - Se o limite de requisições for excedido dentro da janela de tempo, a API responderá com **HTTP 429 Too Many Requests**.
                                 - A resposta segue o envelope padronizado `ApiResponse` com `status: 429` e mensagem descritiva.
                                 - Cabeçalhos informativos retornados: `Retry-After`, `X-RateLimit-Limit` e `X-RateLimit-Remaining`.

@@ -1,13 +1,26 @@
 package ifsc.edu.lll.security;
 
+import ifsc.edu.lll.model.Cliente;
+import ifsc.edu.lll.model.Papel;
+import ifsc.edu.lll.repository.ClienteRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @DisplayName("RateLimitFilter — testes unitários para controle de taxa de requisições")
 class RateLimitFilterTest {
@@ -18,6 +31,11 @@ class RateLimitFilterTest {
     void setUp() {
         // Limite de 2 requisições por janela de 200ms para testes rápidos
         filter = new RateLimitFilter(2, 200, true);
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -199,5 +217,59 @@ class RateLimitFilterTest {
         req.setServletPath("/previsao/BR");
 
         assertThat(desabilitado.shouldNotFilter(req)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Usuário autenticado com limitador ativo respeita limite individual e global")
+    void usuarioComLimitadorAtivo_respeitaLimiteIndividual() throws Exception {
+        ClienteRepository repo = mock(ClienteRepository.class);
+        Cliente cliente = new Cliente(10L, "alice", "Alice", "alice@test", Papel.USER);
+        when(repo.findById(1L)).thenReturn(Optional.of(cliente));
+
+        RateLimitFilter filtroDoisNiveis = new RateLimitFilter(
+                10, 60_000, 10, 60_000,
+                5, 60_000, 2, 60_000, true, repo);
+
+        autenticarComo(1L, "alice", Papel.USER);
+
+        assertThat(chamar(filtroDoisNiveis, "/alertas", "10.0.0.1").getStatus()).isEqualTo(200);
+        assertThat(chamar(filtroDoisNiveis, "/alertas", "10.0.0.1").getStatus()).isEqualTo(200);
+
+        MockHttpServletResponse bloqueada = chamar(filtroDoisNiveis, "/alertas", "10.0.0.1");
+        assertThat(bloqueada.getStatus()).isEqualTo(429);
+        assertThat(bloqueada.getHeader("X-RateLimit-Limit")).isEqualTo("2");
+    }
+
+    @Test
+    @DisplayName("Usuário com limitador desativado ignora limite individual e fica limitado apenas pelo global")
+    void usuarioComLimitadorDesativado_limitadoApenasGlobalmente() throws Exception {
+        ClienteRepository repo = mock(ClienteRepository.class);
+        Cliente cliente = new Cliente(20L, "vip", "VIP", "vip@test", Papel.USER);
+        cliente.setLimitadorAtivo(false);
+        when(repo.findById(2L)).thenReturn(Optional.of(cliente));
+
+        // Limite por usuário = 1, limite global = 3
+        RateLimitFilter filtroDoisNiveis = new RateLimitFilter(
+                10, 60_000, 10, 60_000,
+                3, 60_000, 1, 60_000, true, repo);
+
+        autenticarComo(2L, "vip", Papel.USER);
+
+        // Passa do limite individual (1) porque seu limitador específico está desativado
+        assertThat(chamar(filtroDoisNiveis, "/alertas", "10.0.0.2").getStatus()).isEqualTo(200);
+        assertThat(chamar(filtroDoisNiveis, "/alertas", "10.0.0.2").getStatus()).isEqualTo(200);
+        assertThat(chamar(filtroDoisNiveis, "/alertas", "10.0.0.2").getStatus()).isEqualTo(200);
+
+        // Na 4ª requisição, atinge o limite global (3)
+        MockHttpServletResponse bloqueadaGlobal = chamar(filtroDoisNiveis, "/alertas", "10.0.0.2");
+        assertThat(bloqueadaGlobal.getStatus()).isEqualTo(429);
+        assertThat(bloqueadaGlobal.getHeader("X-RateLimit-Limit")).isEqualTo("3");
+    }
+
+    private void autenticarComo(Long id, String login, Papel papel) {
+        var principal = new ClienteAutenticado(id, login, Instant.now().plusSeconds(600), papel);
+        var auth = new UsernamePasswordAuthenticationToken(
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + papel.name())));
+        SecurityContextHolder.getContext().setAuthentication(auth);
     }
 }

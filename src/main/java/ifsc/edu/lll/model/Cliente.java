@@ -27,6 +27,11 @@ public class Cliente {
     @Column(nullable = false, length = 10)
     private Papel papel = Papel.USER;
 
+    // Indica se o limitador de taxa específico do usuário está ativo (true por padrão).
+    // Quando false, o usuário fica sujeito apenas ao limitador global do backend.
+    @Column(name = "limitador_ativo", nullable = false)
+    private boolean limitadorAtivo = true;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm = Instant.now();
 
@@ -47,7 +52,12 @@ public class Cliente {
     public String getNome() { return nome; }
     public String getEmail() { return email; }
     public Papel getPapel() { return papel; }
+    public boolean isLimitadorAtivo() { return limitadorAtivo; }
     public Instant getCriadoEm() { return criadoEm; }
+
+    public void setLimitadorAtivo(boolean limitadorAtivo) {
+        this.limitadorAtivo = limitadorAtivo;
+    }
 
     public void atualizarPerfil(String login, String nome, String email, Papel papel) {
         this.login = login;
