@@ -102,24 +102,47 @@ class RateLimitFilterTest {
     }
 
     @Test
-    @DisplayName("Identifica cliente via cabeçalho X-Forwarded-For")
-    void xForwardedFor_utilizaIpDoCliente() throws Exception {
-        String clientIp = "203.0.113.195";
-
+    @DisplayName("Cabeçalho X-Forwarded-For forjado não burla o limite (vale o IP da conexão)")
+    void xForwardedForForjado_naoBurlaLimite() throws Exception {
         for (int i = 0; i < 2; i++) {
             MockHttpServletRequest req = new MockHttpServletRequest("GET", "/previsao/BR");
-            req.setRemoteAddr("10.0.0.1"); // IP do proxy
-            req.addHeader("X-Forwarded-For", clientIp + ", 10.0.0.1");
+            req.setRemoteAddr("10.0.0.9");
+            req.addHeader("X-Forwarded-For", "1.1.1." + i); // cliente tenta parecer outro IP
             filter.doFilter(req, new MockHttpServletResponse(), new MockFilterChain());
         }
 
         MockHttpServletRequest req3 = new MockHttpServletRequest("GET", "/previsao/BR");
-        req3.setRemoteAddr("10.0.0.1");
-        req3.addHeader("X-Forwarded-For", clientIp + ", 10.0.0.1");
+        req3.setRemoteAddr("10.0.0.9");
+        req3.addHeader("X-Forwarded-For", "9.9.9.9");
         MockHttpServletResponse res3 = new MockHttpServletResponse();
         filter.doFilter(req3, res3, new MockFilterChain());
 
         assertThat(res3.getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    @DisplayName("/previsao tem perfil próprio: esgotá-lo não bloqueia os demais endpoints")
+    void perfisIndependentesPorEndpoint() throws Exception {
+        RateLimitFilter comPerfis = new RateLimitFilter(5, 60_000, 1, 60_000, true);
+        String ip = "10.0.0.20";
+
+        MockHttpServletResponse previsao1 = chamar(comPerfis, "/previsao/BR", ip);
+        MockHttpServletResponse previsao2 = chamar(comPerfis, "/previsao/BR", ip);
+        MockHttpServletResponse alertas = chamar(comPerfis, "/alertas", ip);
+
+        assertThat(previsao1.getStatus()).isEqualTo(200);
+        assertThat(previsao2.getStatus()).isEqualTo(429);
+        assertThat(previsao2.getHeader("X-RateLimit-Limit")).isEqualTo("1");
+        assertThat(alertas.getStatus()).isEqualTo(200);
+        assertThat(alertas.getHeader("X-RateLimit-Limit")).isEqualTo("5");
+    }
+
+    private MockHttpServletResponse chamar(RateLimitFilter f, String caminho, String ip) throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", caminho);
+        req.setRemoteAddr(ip);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        f.doFilter(req, res, new MockFilterChain());
+        return res;
     }
 
     @Test
