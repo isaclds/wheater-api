@@ -41,6 +41,7 @@ public class OpenApiConfig {
                                 API de previsão do tempo que agrega dados de múltiplas fontes externas
                                 (Open-Meteo para previsões futuras e NASA POWER para dados históricos).
                                 Permite consultar condições climáticas por país, estado ou cidade,
+                                planejar roteiros de viagem com múltiplas paradas e períodos,
                                 além de cadastrar alertas automáticos com notificação em tempo real via SSE.
 
                                 ### Rate Limiting (Controle de Taxa)
