@@ -3,6 +3,7 @@ package ifsc.edu.lll.security;
 import ifsc.edu.lll.model.Cliente;
 import ifsc.edu.lll.model.Papel;
 import ifsc.edu.lll.repository.ClienteRepository;
+import ifsc.edu.lll.service.LogService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -16,7 +17,9 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -29,10 +32,12 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final ClienteRepository repo;
     private final JwtService jwt;
     private final Set<String> admins;
+    private final LogService service;
 
-    public OAuth2LoginSuccessHandler(ClienteRepository repo, JwtService jwt,
+    public OAuth2LoginSuccessHandler(ClienteRepository repo, LogService service, JwtService jwt,
                                      @Value("${app.admins:}") String admins) {
         this.repo = repo;
+        this.service = service;
         this.jwt = jwt;
         this.admins = Arrays.stream(admins.split(","))
                 .map(s -> s.trim().toLowerCase(Locale.ROOT))
@@ -61,6 +66,8 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         cliente = repo.save(cliente);
 
         log.info("Login OAuth2 realizado: clienteId={}, login={}, papel={}", cliente.getId(), login, papel);
+
+        service.logga(cliente.getId(), login, new Date(), Instant.now());
 
         String token = jwt.gerar(cliente.getId(), login, papel);
 

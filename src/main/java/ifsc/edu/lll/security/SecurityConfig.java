@@ -1,5 +1,6 @@
 package ifsc.edu.lll.security;
 
+import ifsc.edu.lll.repository.LogAcessoRepository;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -60,6 +61,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/previsao/**", "/ping").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/previsao/viagem").permitAll()
                         .requestMatchers("/docs", "/docs/**", "/docs-json", "/docs-json/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
