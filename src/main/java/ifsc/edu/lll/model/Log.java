@@ -15,7 +15,7 @@ public class Log {
     @Column(name = "cliente_id")
     private Long clienteId;
 
-    @Column(length = 100)
+    @Column(length = 100, nullable = false)
     private String login;
 
     @Column(name = "data_hora", nullable = false)

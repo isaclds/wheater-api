@@ -19,7 +19,6 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -67,7 +66,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
         log.info("Login OAuth2 realizado: clienteId={}, login={}, papel={}", cliente.getId(), login, papel);
 
-        service.logga(cliente.getId(), login, new Date(), Instant.now());
+        service.registrarLogin(cliente.getId(), login, Instant.now());
 
         String token = jwt.gerar(cliente.getId(), login, papel);
 

@@ -1,14 +1,17 @@
 package ifsc.edu.lll.service;
 
+import ifsc.edu.lll.dto.usuario.LoginHistoricoDTO;
 import ifsc.edu.lll.model.Log;
 import ifsc.edu.lll.repository.LogRepository;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.Date;
 import java.util.List;
 
-@Component
+/**
+ * Serviço responsável por registrar logins realizados e consultar o histórico de acessos por usuário.
+ */
+@Service
 public class LogService {
 
     private final LogRepository repository;
@@ -17,14 +20,25 @@ public class LogService {
         this.repository = repository;
     }
 
-    public void logga(long id, String login, Date data, Instant instante) {
-        Log log = new Log(id, login, instante);
-        repository.save(log);
+    /**
+     * Persiste no banco o momento em que o usuário iniciou sessão via OAuth2.
+     */
+    public void registrarLogin(long clienteId, String login, Instant instante) {
+        repository.save(new Log(clienteId, login, instante));
     }
 
-    public List<Log> buscaLogs(String login) {
-        List<Log> logs = this.repository.findLogsByLogin(login);
-        if (logs.isEmpty()) throw new IllegalArgumentException("usuario_inexistente");
-        return logs;
+    /**
+     * Busca o histórico de logins de um usuário e converte cada registro para {@link LoginHistoricoDTO}.
+     * Lança {@link IllegalArgumentException} (mapeada para HTTP 404 no GlobalExceptionHandler)
+     * caso não existam registros para o login informado.
+     */
+    public List<LoginHistoricoDTO> buscarHistorico(String login) {
+        List<Log> logs = this.repository.findByLoginOrderByDataHoraDesc(login);
+        if (logs.isEmpty()) {
+            throw new IllegalArgumentException("Usuário não encontrado");
+        }
+        return logs.stream()
+                .map(log -> LoginHistoricoDTO.de(log.getDataHora()))
+                .toList();
     }
 }
