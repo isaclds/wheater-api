@@ -1,0 +1,58 @@
+package ifsc.edu.lll.model;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "clientes", uniqueConstraints = @UniqueConstraint(columnNames = "github_id"))
+public class Cliente {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "github_id", nullable = false)
+    private Long githubId;
+
+    @Column(nullable = false, length = 100)
+    private String login;
+
+    @Column(nullable = false, length = 100)
+    private String nome;
+
+    @Column(length = 150)
+    private String email;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Papel papel = Papel.USER;
+
+    @Column(name = "criado_em", nullable = false, updatable = false)
+    private Instant criadoEm = Instant.now();
+
+    protected Cliente() {}
+
+    public Cliente(Long githubId, String login, String nome, String email, Papel papel) {
+        this.githubId = githubId;
+        this.login = login;
+        this.nome = nome;
+        this.email = email;
+        this.papel = papel;
+        this.criadoEm = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public Long getGithubId() { return githubId; }
+    public String getLogin() { return login; }
+    public String getNome() { return nome; }
+    public String getEmail() { return email; }
+    public Papel getPapel() { return papel; }
+    public Instant getCriadoEm() { return criadoEm; }
+
+    public void atualizarPerfil(String login, String nome, String email, Papel papel) {
+        this.login = login;
+        this.nome = nome;
+        this.email = email;
+        this.papel = papel;
+    }
+}
