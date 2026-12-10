@@ -3,10 +3,12 @@ package ifsc.edu.lll.controller;
 import ifsc.edu.lll.dto.response.ApiResponse;
 import ifsc.edu.lll.dto.usuario.LimitadorStatusDTO;
 import ifsc.edu.lll.dto.usuario.LoginHistoricoDTO;
+import ifsc.edu.lll.dto.usuario.PrevisaoHistoricoDTO;
 import ifsc.edu.lll.model.Cliente;
 import ifsc.edu.lll.model.Papel;
 import ifsc.edu.lll.repository.ClienteRepository;
 import ifsc.edu.lll.security.ClienteAutenticado;
+import ifsc.edu.lll.service.LogPrevisaoService;
 import ifsc.edu.lll.service.LogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -30,15 +32,19 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/usuarios")
-@Tag(name = "Usuários", description = "Histórico de logins dos usuários")
+@Tag(name = "Usuários", description = "Histórico de logins, consultas de previsão e limitador dos usuários")
 @SecurityRequirement(name = "bearerAuth")
 public class UserController {
 
     private final LogService service;
+    private final LogPrevisaoService logPrevisaoService;
     private final ClienteRepository clienteRepository;
 
-    public UserController(LogService service, ClienteRepository clienteRepository) {
+    public UserController(LogService service,
+                          LogPrevisaoService logPrevisaoService,
+                          ClienteRepository clienteRepository) {
         this.service = service;
+        this.logPrevisaoService = logPrevisaoService;
         this.clienteRepository = clienteRepository;
     }
 
@@ -78,17 +84,51 @@ public class UserController {
             // .getAuthentication().getPrincipal() e injeta esse mesmo objeto ClienteAutenticado diretamente no parâmetro do método
             @AuthenticationPrincipal ClienteAutenticado autenticado) {
 
-        // Valida autorização antes de consultar o banco para evitar enumeração de usuários (403 antes de 404).
-        // No JWT emitido pelo OAuth2LoginSuccessHandler, o login do usuário é armazenado no subject (campo email()).
-        boolean ehAdmin = autenticado.papel() == Papel.ADMIN;
-        boolean ehProprioUsuario = autenticado.email() != null
-                && autenticado.email().equalsIgnoreCase(nomeusuario);
-
-        if (!ehAdmin && !ehProprioUsuario) {
+        if (!validaCliente(autenticado, nomeusuario))
             throw new AccessDeniedException("Apenas administradores ou o próprio usuário podem acessar este histórico");
-        }
 
         List<LoginHistoricoDTO> historico = service.buscarHistorico(nomeusuario);
+        return ResponseEntity.ok(ApiResponse.success(historico));
+    }
+
+    @GetMapping("/{nomeusuario}/historico/previsao")
+    @Operation(
+            summary = "Consultar histórico de previsões do usuário",
+            description = "Retorna as localidades consultadas em /previsao pelo usuário informado com a respectiva "
+                    + "quantidade de consultas. Acessível apenas para administradores ou para o próprio usuário autenticado."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "Histórico de previsões retornado com sucesso",
+                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = PrevisaoHistoricoDTO.class)))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "401",
+                    description = "Não autenticado ou token ausente/inválido"
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "403",
+                    description = "Acesso negado (apenas administradores ou o próprio usuário podem consultar)"
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "404",
+                    description = "Usuário não encontrado ou sem registros de consultas de previsão"
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "429",
+                    description = "Limite de requisições excedido"
+            )
+    })
+    public ResponseEntity<ApiResponse<List<PrevisaoHistoricoDTO>>> consultarHistoricoPrevisao(
+            @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
+            @PathVariable String nomeusuario,
+            @AuthenticationPrincipal ClienteAutenticado autenticado) {
+
+        if (!validaCliente(autenticado, nomeusuario))
+            throw new AccessDeniedException("Apenas administradores ou o próprio usuário podem acessar este histórico");
+
+        List<PrevisaoHistoricoDTO> historico = logPrevisaoService.buscarHistorico(nomeusuario);
         return ResponseEntity.ok(ApiResponse.success(historico));
     }
 
@@ -149,5 +189,18 @@ public class UserController {
         cliente.setLimitadorAtivo(ativo);
         clienteRepository.save(cliente);
         return new LimitadorStatusDTO(cliente.getLogin(), cliente.isLimitadorAtivo());
+    }
+
+    private boolean validaCliente(ClienteAutenticado autenticado, String nomeusuario){
+        if (autenticado == null) {
+            return false;
+        }
+        // Valida autorização antes de consultar o banco para evitar enumeração de usuários (403 antes de 404).
+        // No JWT emitido pelo OAuth2LoginSuccessHandler, o login do usuário é armazenado no subject (campo email()).
+        boolean ehAdmin = autenticado.papel() == Papel.ADMIN;
+        boolean ehProprioUsuario = autenticado.email() != null
+                && autenticado.email().equalsIgnoreCase(nomeusuario);
+
+        return ehAdmin || ehProprioUsuario;
     }
 }

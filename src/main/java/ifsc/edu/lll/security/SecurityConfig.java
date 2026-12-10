@@ -2,6 +2,7 @@ package ifsc.edu.lll.security;
 
 import ifsc.edu.lll.repository.ClienteRepository;
 import ifsc.edu.lll.repository.LogAcessoRepository;
+import ifsc.edu.lll.service.LogPrevisaoService;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -55,6 +56,7 @@ public class SecurityConfig {
                                            JwtService jwtService,
                                            ClienteRepository clienteRepository,
                                            LogAcessoRepository logAcessoRepository,
+                                           LogPrevisaoService logPrevisaoService,
                                            OAuth2LoginSuccessHandler oauth2SuccessHandler,
                                            RestAuthenticationEntryPoint entryPoint,
                                            RestAccessDeniedHandler deniedHandler) throws Exception {
@@ -66,7 +68,7 @@ public class SecurityConfig {
                 rateLimitHabilitado,
                 clienteRepository);
         var jwtAuthFilter = new JwtAuthenticationFilter(jwtService);
-        var logAcessoFilter = new LogAcessoFilter(logAcessoRepository);
+        var logAcessoFilter = new LogAcessoFilter(logAcessoRepository, logPrevisaoService);
 
         http
                 .csrf(csrf -> csrf.disable())
