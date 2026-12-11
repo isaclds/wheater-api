@@ -8,6 +8,7 @@ import ifsc.edu.lll.model.Cliente;
 import ifsc.edu.lll.model.Papel;
 import ifsc.edu.lll.repository.ClienteRepository;
 import ifsc.edu.lll.security.ClienteAutenticado;
+import ifsc.edu.lll.service.ClienteService;
 import ifsc.edu.lll.service.LogPrevisaoService;
 import ifsc.edu.lll.service.LogService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,14 +39,17 @@ public class UserController {
 
     private final LogService service;
     private final LogPrevisaoService logPrevisaoService;
+    private final ClienteService clienteService;
     private final ClienteRepository clienteRepository;
 
     public UserController(LogService service,
                           LogPrevisaoService logPrevisaoService,
-                          ClienteRepository clienteRepository) {
+                          ClienteRepository clienteRepository,
+                          ClienteService clienteService) {
         this.service = service;
         this.logPrevisaoService = logPrevisaoService;
         this.clienteRepository = clienteRepository;
+        this.clienteService = clienteService;
     }
 
     @GetMapping("/{nomeusuario}/historico")
@@ -177,6 +181,43 @@ public class UserController {
             @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
             @PathVariable String nomeusuario) {
         return ResponseEntity.ok(ApiResponse.success(atualizarLimitador(nomeusuario, false)));
+    }
+
+
+    @GetMapping("/{nomeusuario}")
+    @Operation(
+            summary = "Obtém estado usuário"
+    )
+    public ResponseEntity<ApiResponse<String>> obtemEstadoUsuario(
+            @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
+            @PathVariable String nomeusuario) {
+        boolean bloqueado = this.clienteService.verificaAcessoUsuario(nomeusuario);
+        String str = "Ativo";
+        if (bloqueado) str = "Desativado";
+        return ResponseEntity.ok(ApiResponse.success(str));
+    }
+
+
+    @PutMapping("/{nomeusuario}")
+    @Operation(
+            summary = "Ativa usuário"
+    )
+    public ResponseEntity<ApiResponse<String>> ativaUsuario(
+            @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
+            @PathVariable String nomeusuario) {
+            this.clienteService.ativaUsuario(nomeusuario);
+            return ResponseEntity.ok(ApiResponse.success("Ativado"));
+    }
+
+    @DeleteMapping("/{nomeusuario}")
+    @Operation(
+            summary = "Desativa usuário"
+    )
+    public ResponseEntity<ApiResponse<String>> desativaUsuario(
+            @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
+            @PathVariable String nomeusuario) {
+        this.clienteService.desativaUsuario(nomeusuario);
+        return ResponseEntity.ok(ApiResponse.success("Desativado"));
     }
 
     /**

@@ -11,4 +11,7 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     Optional<Cliente> findByGithubId(Long githubId);
 
     Optional<Cliente> findByLoginIgnoreCase(String login);
+
+    Optional<Cliente> findByNomeIgnoreCase(String nome);
+
 }

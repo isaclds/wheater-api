@@ -85,7 +85,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/previsao/viagem").permitAll()
                         .requestMatchers("/docs", "/docs/**", "/docs-json", "/docs-json/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/admin/**", "/usuarios/*/limitador").hasRole("ADMIN")
+                        .requestMatchers("/admin/**", "/usuarios/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2Login(o -> o.successHandler(oauth2SuccessHandler))
                 // JwtAuthenticationFilter precisa executar antes do RateLimitFilter para que o

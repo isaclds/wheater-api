@@ -32,18 +32,22 @@ public class Cliente {
     @Column(name = "limitador_ativo", nullable = false)
     private boolean limitadorAtivo = true;
 
+    @Column(name = "bloqueado", nullable = false)
+    private boolean bloqueado;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm = Instant.now();
 
     protected Cliente() {}
 
-    public Cliente(Long githubId, String login, String nome, String email, Papel papel) {
+    public Cliente(Long githubId, String login, String nome, String email, Papel papel, boolean bloqueado) {
         this.githubId = githubId;
         this.login = login;
         this.nome = nome;
         this.email = email;
         this.papel = papel;
         this.criadoEm = Instant.now();
+        this.bloqueado = bloqueado;
     }
 
     public Long getId() { return id; }
@@ -57,6 +61,14 @@ public class Cliente {
 
     public void setLimitadorAtivo(boolean limitadorAtivo) {
         this.limitadorAtivo = limitadorAtivo;
+    }
+
+    public boolean isBloqueado() {
+        return bloqueado;
+    }
+
+    public void setBloqueado(boolean bloqueado) {
+        this.bloqueado = bloqueado;
     }
 
     public void atualizarPerfil(String login, String nome, String email, Papel papel) {

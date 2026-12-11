@@ -61,7 +61,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
                     c.atualizarPerfil(login, nome, email, papel);
                     return c;
                 })
-                .orElseGet(() -> new Cliente(githubId, login, nome, email, papel));
+                .orElseGet(() -> new Cliente(githubId, login, nome, email, papel, false));
         cliente = repo.save(cliente);
 
         log.info("Login OAuth2 realizado: clienteId={}, login={}, papel={}", cliente.getId(), login, papel);
