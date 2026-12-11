@@ -104,6 +104,34 @@ Em todos os endpoints podem ocorrer falhas de `403` caso você não tenha se col
 
 ## Questão 2
 
+### Arquivos Alterados
+
+- UserController.java
+- ClienteRepository.java
+- LimitadorStatusDTO.java
+- RateLimitFilter.java
+
+### Alterações realizadas
+
+Foi criado o endpoint DELETE /usuarios/{nomeusuario}/limitador para que seja possível desativar o limitador do usuário informado, para isso é chamado o repository dentro do controller para desativar o limitador do usuário.
+
+Dentro de RateLimitFilter.java após verificar o usuário é checkado se o mesmo está com o limitador ativo, se ele não está com o limitador ativo o balde dele é reiniciado e após isso seu limitador é ativo novamente para que as novas requisições sejam contada.
+
+### Endpoints
+
+Para testar o endpoint é necessário alterar o `application.properties` e na variavel `app.admins` colocar seu nome de usuário do github, dessa forma você terá acesso de admin na aplicação. Após isso você deve realizar o login utilizando o github em `http://localhost:8080/oauth2/authorization/github`
 
 
+```bash
+curl --location --request DELETE 'http://localhost:8080/usuarios/isaclds' \
+--header 'accept: */*' \
+--header 'Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.eyJpc3MiOiJ3ZWF0aGVyLWFwaSIsInN1YiI6ImlzYWNsZHMiLCJjaWQiOjEsInBhcGVsIjoiVVNFUiIsImlhdCI6MTc5Njk0OTgyMywiZXhwIjoxNzk2OTUxNjIzfQ.U_qAfkgMEIg9NrR5NT028mFxxqGduikFijIzSmaepqc9NNEb8nDmxNmof2O4ckPY3KW5bVRTHmE0ek2uoaZIjw' 
+```
 
+- Resposta de sucesso:
+```json
+{
+  "usuario": "isaclds",
+  "limitadorAtivo": false
+}
+```

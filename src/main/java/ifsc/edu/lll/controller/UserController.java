@@ -161,22 +161,9 @@ public class UserController {
 
     @DeleteMapping("/{nomeusuario}/limitador")
     @Operation(
-            summary = "Desativar limitador de taxa específico do usuário",
-            description = "Desativa o limitador individual do usuário (caso esteja ativo), "
-                    + "fazendo com que ele fique limitado apenas pelo limitador global. "
-                    + "Rota exclusiva para administradores."
+            summary = "Desativar limitador de taxa específico do usuário"
+
     )
-    @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "200",
-                    description = "Limitador específico do usuário desativado",
-                    content = @Content(schema = @Schema(implementation = LimitadorStatusDTO.class))
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Não autenticado"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Acesso negado (somente administradores)"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Usuário não encontrado"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429", description = "Limite de requisições excedido")
-    })
     public ResponseEntity<ApiResponse<LimitadorStatusDTO>> desativarLimitador(
             @Parameter(description = "Nome de usuário (login do GitHub)", example = "isaclds", required = true)
             @PathVariable String nomeusuario) {

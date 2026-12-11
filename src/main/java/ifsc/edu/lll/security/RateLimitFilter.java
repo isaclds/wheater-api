@@ -139,21 +139,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
             }
         }
 
-        // ── Nível 2: Limitador por Usuário (se autenticado) ou por IP (se anônimo) ──
         Optional<ClienteAutenticado> autenticadoOpt = extrairUsuarioAutenticado();
         if (autenticadoOpt.isPresent()) {
             ClienteAutenticado autenticado = autenticadoOpt.get();
             String login = autenticado.email();
 
-            // Se o limitador específico do usuário estiver desativado, ignora o nível 2
-            // e mantém apenas o cabeçalho informativo do limitador global.
             if (!isLimitadorUsuarioAtivo(autenticado)) {
-                if (global != null && probeGlobal != null) {
-                    response.setHeader("X-RateLimit-Limit", String.valueOf(global.limite()));
-                    response.setHeader("X-RateLimit-Remaining", String.valueOf(probeGlobal.getRemainingTokens()));
-                }
-                filterChain.doFilter(request, response);
-                return;
+                limparOciosos(baldesUsuario);
+                Balde baldeUser = baldesUsuario.computeIfAbsent(login, k -> novoBalde(usuario));
+                // Reseta o valor do balde do usuário para valor padrão - acredito que seja esse o método
+                baldeUser.bucket.reset();
+                Cliente cliente = clienteRepository.findByLoginIgnoreCase(login).
+                        orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado"));
+                // Ativa novamente o limitador após reiniciar o bucket do usuário
+                cliente.setLimitadorAtivo(true);
+                // Salva no banco
+                clienteRepository.save(cliente);
             }
 
             if (baldesUsuario.size() > LIMPEZA_THRESHOLD) {
@@ -173,31 +174,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             log.warn("Rate limit excedido para o usuário: {}. Limite: {} req / {}ms",
                     login, usuario.limite(), usuario.janelaMs());
             responder429(response, usuario, probeUser);
-            return;
         }
-
-        // Fluxo para requisições anônimas: limita por IP + perfil de endpoint
-        String ip = extrairIp(request);
-        Perfil perfil = request.getRequestURI().startsWith("/previsao") ? previsao : padrao;
-
-        if (baldesIp.size() > LIMPEZA_THRESHOLD) {
-            limparOciosos(baldesIp);
-        }
-
-        Balde baldeIp = baldesIp.computeIfAbsent(perfil.nome() + "|" + ip, k -> novoBalde(perfil));
-        ConsumptionProbe probeIp = baldeIp.bucket().tryConsumeAndReturnRemaining(1);
-
-        response.setHeader("X-RateLimit-Limit", String.valueOf(perfil.limite()));
-
-        if (probeIp.isConsumed()) {
-            response.setHeader("X-RateLimit-Remaining", String.valueOf(probeIp.getRemainingTokens()));
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        log.warn("Rate limit excedido para o IP: {} (perfil {}). Limite: {} req / {}ms",
-                ip, perfil.nome(), perfil.limite(), perfil.janelaMs());
-        responder429(response, perfil, probeIp);
     }
 
     /**
